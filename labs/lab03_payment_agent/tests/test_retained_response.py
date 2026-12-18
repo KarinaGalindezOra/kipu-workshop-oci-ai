@@ -10,6 +10,40 @@ from lab03_payment_agent.response_format import parse_final_response
 from lab03_payment_agent.retained_response import recover
 
 
+def linked_fixture():
+    from lab03_payment_agent.domain import validate_sources
+    from test_contract_coverage import canonical, context
+
+    selected, trace, count = context()
+    settings = SimpleNamespace(corpus_id="synthetic-payments-research-03", threshold=0.502994)
+    original = {"citations": validate_sources(selected, "v2", settings.corpus_id),
+                "telemetry": {"retrieval_candidates": trace, "rag_dependency_count": count,
+                              "rag_distance_threshold": settings.threshold}}
+    return original, canonical(), settings
+
+
+def test_retained_linked_source_replays_exact_approved_policy():
+    from lab03_payment_agent.retained_response import revalidate_linked_sources
+
+    original, manifest, settings = linked_fixture()
+    assert revalidate_linked_sources(original, manifest, settings) == {"ws3r-v2-different-payload"}
+
+
+@pytest.mark.parametrize("change", ["score", "trace", "threshold"])
+def test_retained_link_does_not_waive_tampered_scores_trace_or_threshold(change):
+    from lab03_payment_agent.retained_response import revalidate_linked_sources
+
+    original, manifest, settings = linked_fixture()
+    if change == "score":
+        original["citations"][1]["rank_value"] = 0.1
+    elif change == "trace":
+        original["telemetry"]["retrieval_candidates"][1]["accepted"] = True
+    else:
+        settings.threshold = 0.6
+    with pytest.raises(ValueError):
+        revalidate_linked_sources(original, manifest, settings)
+
+
 def test_single_explicit_shared_reference_preserves_claim_text():
     original = {
         "finding": "ESCALATE",

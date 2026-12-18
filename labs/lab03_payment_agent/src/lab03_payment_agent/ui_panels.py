@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from .memory_presentation import memory_view
 from .workbench import execution_metrics, learning_checks, payment_facts
 
 STATUS = {
@@ -12,6 +13,8 @@ STATUS = {
     "error": "Error",
 }
 MESSAGES = {
+    "The required contractual action clause is missing. No case was proposed.": "Falta la cláusula contractual que respalda la acción. No se propuso registrar un caso.",
+    "The escalation action lacks complete contractual citations. No case was proposed.": "La recomendación de escalar carece de citas contractuales completas. No se propuso registrar un caso.",
     "Synthetic payment not found. No case was proposed.": "No se encontró el pago. No se propuso registrar un caso.",
     "Requests and payment events are required.": "Faltan solicitudes o eventos para respaldar la recomendación.",
     "Provide a question, a synthetic payment identifier and v1 or v2.": "Indica una pregunta, un pago sintético y la versión v1 o v2.",
@@ -22,6 +25,21 @@ MESSAGES = {
     "The approved memory applies to v2, not this contract.": "La memoria es de v2 y entra en conflicto con la versión seleccionada.",
     "Execution failed. Check readiness and retry explicitly; no automatic write occurred.": "La ejecución falló. Conserva el informe y revisa el diagnóstico con el facilitador antes de otro intento.",
 }
+
+
+def render_memory(item):
+    view = memory_view(item)
+    with st.container(border=True):
+        st.markdown("**" + item["identifier"] + "** · " + item["version"])
+        st.write(view["display_text"])
+        if view["translated"]:
+            st.caption("Traducción de apoyo al español.")
+            with st.expander("Ver texto original en inglés", expanded=False):
+                st.write(view["original_text"])
+        st.caption(
+            "Procedencia: " + item["source_run"]
+            + " · Aprobada: " + ("Sí" if item["approved"] else "No")
+        )
 
 
 def result_origin(result, verified):
@@ -144,6 +162,7 @@ def render_rag(result):
                     "Versión": c["version"],
                     "Distancia coseno": c["distance"],
                     "Aceptado": c["accepted"],
+                    "Incluido por vínculo contractual": c.get("selected_as_dependency", False),
                 }
                 for c in candidates
             ],
@@ -166,6 +185,11 @@ def render_rag(result):
             st.caption(
                 f"Sección: {source['section']} · Fragmento: {source['chunk_id']} · Distancia: {source.get('rank_value', 'No disponible')}"
             )
+            if source.get("method") == "contract_dependency":
+                st.caption(
+                    "Incluida como regla contractual vinculada a la evidencia recuperada. "
+                    "Su distancia se conserva; no pasó el umbral vectorial."
+                )
             st.caption(
                 f"Corpus: {source['corpus_id']} · API: {source['api_name']} · Origen: {source['source_uri']}"
             )

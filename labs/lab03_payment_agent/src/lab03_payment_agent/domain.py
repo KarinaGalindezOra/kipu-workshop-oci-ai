@@ -155,6 +155,19 @@ def apply_response(
             )
         ):
             raise ValueError("Unsupported claim")
+    from .contract_coverage import (
+        MISSING_ACTION_CITATION,
+        RESEARCH_CORPUS,
+        action_claims_complete,
+    )
+
+    if (expected == "ESCALATE"
+            and any(s.get("corpus_id") == RESEARCH_CORPUS for s in sources)
+            and not action_claims_complete(claims, sources)):
+        result.status = "insufficient_evidence"
+        result.answer = MISSING_ACTION_CITATION
+        result.proposal = None
+        return result
     if "memory_ids" in response:
         references = response["memory_ids"]
         available = {memory["identifier"] for memory in result.memories}
@@ -241,6 +254,12 @@ def investigate(backend: Backend, request: Request, observer=None) -> Result:
         if request.version != "v2":
             result.status = "conflict"
             result.answer = "The approved memory applies to v2, not this contract."
+            return result
+        from .contract_coverage import MISSING_RULE, RESEARCH_CORPUS, policy_source_available
+
+        if corpus == RESEARCH_CORPUS and not policy_source_available(sources):
+            result.status = "insufficient_evidence"
+            result.answer = MISSING_RULE
             return result
         context = {"memories": result.memories, "sources": sources}
         active_stage = "agent"

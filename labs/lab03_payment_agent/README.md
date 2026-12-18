@@ -2,6 +2,8 @@
 
 **Empieza por la [guía única del participante](docs/participant_step_by_step.md).** Incluye instalación, descarga del paquete privado, autenticación, comandos de ejercicios, dashboard, revisión humana y recuperación de memoria desde una sesión nueva. El [cuaderno](docs/participant_workbook.md) sirve para registrar tus resultados.
 
+**Existing installations:** review the [participant update instructions](docs/participant_update.md) before updating, preserving your completed exercises and private assignment.
+
 Tres horas de actividades, con instalación y accesos completados previamente. Una ADB compartida mantiene esquemas, memoria y objetos separados por participante. Solo se usan pagos y contratos sintéticos.
 
 ```mermaid

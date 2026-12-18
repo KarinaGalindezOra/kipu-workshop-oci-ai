@@ -4,6 +4,25 @@ Construirás un agente que investiga pagos **sintéticos** usando Oracle AI Agen
 
 La sesión dura **180 minutos**. La instalación y los accesos se completan **antes**. Esta guía contiene el recorrido completo para Windows y una sección de comandos para macOS/Linux al final. No necesitas crear recursos OCI, políticas IAM, usuarios, almacenes de memoria ni perfiles de modelos.
 
+## Dónde encuentro cada actividad
+
+Usa estos números de apartado también cuando recibas ayuda durante la sesión. Las pausas de diagnóstico y correcciones del facilitador se registran aparte; no reemplazan este recorrido.
+
+| Actividad | Apartado de esta guía | Lugar de trabajo |
+|---|---|---|
+| Instalar Python, descargar código, crear .venv y probar | 2–4 | Terminal local |
+| Instalar tu paquete privado | 5 | Carpeta privada fuera del repositorio |
+| Autenticar tu cuenta y verificar conexión | 6–8 | OCI CLI y Conexión |
+| Explorar contratos y memoria inicial | 9–10 | Evidencia RAG y Memoria |
+| Completar y probar la herramienta SQL | 11.1 | Segunda terminal y editor |
+| Diseñar, revisar y registrar seis objetos | 11.2 | Construir mi agente |
+| **Copiar la pregunta principal y ejecutarla** | **12** | **Consultar** |
+| Revisar respuesta, herramientas, citas y métricas | 12 | Consultar, Evidencia RAG y Evaluar |
+| Registrar el caso revisado | 13 | Consultar |
+| **Aprobar una memoria y recuperarla tras reconectar** | **14** | **Memoria** |
+| Revisar otras preguntas y límites autorizados | 15 | Consultar y Evaluar |
+| Explicar resultados y cerrar | 16 | Cuaderno y facilitación |
+
 
 ## Continuar desde el dashboard conectado
 
@@ -134,7 +153,7 @@ Si aparece `ModuleNotFoundError`, vuelve a comprobar la carpeta y el ejecutable 
 ```powershell
 $WorkshopPrivate = Join-Path $HOME "KhipuPrivate\workshop3\assignment"
 $WorkshopSession = Join-Path $WorkshopPrivate "participant.session.env"
-$WorkshopEvidence = Join-Path $HOME "KhipuPrivate\workshop3\evidence"
+$WorkshopEvidence = Join-Path $WorkshopPrivate "evidence"
 $WorkshopArchive = Join-Path $HOME "Downloads\workshop3-private.zip"
 Test-Path -LiteralPath $WorkshopArchive
 Test-Path -LiteralPath $WorkshopPrivate
@@ -146,6 +165,27 @@ La primera comprobación debe ser `True`. Si la segunda ya es `True`, consulta s
 
 ```powershell
 Expand-Archive -LiteralPath $WorkshopArchive -DestinationPath $WorkshopPrivate
+```
+
+**Si tu paquete incluye `configure_session.py` y `assignment.template.json`**, sigue primero `START_HERE_ES.md`. Desde la carpeta extraída que contiene esos archivos ejecuta:
+
+```powershell
+py -3.11 .\configure_session.py
+```
+
+El instalador verifica la asignación y el wallet, y muestra la ruta nueva de `participant.session.env`. La carpeta que contiene ese archivo es tu asignación instalada. En PowerShell define sus rutas así, pegando únicamente esa carpeta cuando lo solicite:
+
+```powershell
+$WorkshopPrivate = Read-Host "Installed private assignment directory"
+$WorkshopSession = Join-Path $WorkshopPrivate "participant.session.env"
+$WorkshopEvidence = Join-Path $WorkshopPrivate "evidence"
+```
+
+Si el ZIP tiene una carpeta adicional, busca dentro de ella `configure_session.py` antes de ejecutarlo. No uses como carpeta de sesión la carpeta de extracción si el instalador indicó otra. Si el destino ya existe, conserva su contenido y consulta al facilitador; no lo borres para repetir.
+
+**Si recibiste el formato anterior, con `participant.session.env` ya incluido**, conserva las rutas definidas arriba. En cualquiera de los dos formatos comprueba las rutas finales:
+
+```powershell
 New-Item -ItemType Directory -Force $WorkshopEvidence | Out-Null
 Test-Path -LiteralPath $WorkshopSession
 Test-Path -LiteralPath (Join-Path $WorkshopPrivate "wallet\ewallet.pem")
@@ -160,7 +200,7 @@ Las tres últimas comprobaciones deben devolver `True`. Si el ZIP tenía una car
 notepad $WorkshopSession
 ```
 
-5. Comprueba que el identificador del participante es el asignado. Ajusta **únicamente** `LAB03_WALLET_DIR` para que apunte a tu carpeta absoluta del wallet. Usa `/` en esta cadena para evitar escapes de Windows, por ejemplo:
+5. Comprueba que el identificador del participante es el asignado. Si ejecutaste `configure_session.py`, la ruta del wallet ya está configurada: consérvala. Solo para el formato anterior ajusta **únicamente** `LAB03_WALLET_DIR` para que apunte a tu carpeta absoluta del wallet. Usa `/` en esta cadena para evitar escapes de Windows, por ejemplo:
 
 ```dotenv
 LAB03_WALLET_DIR="C:/Users/YourWindowsName/KhipuPrivate/workshop3/assignment/wallet"
@@ -248,6 +288,8 @@ En la barra lateral izquierda:
 4. Completa **Contraseña de la base de datos** y **Contraseña del wallet**.
 5. Selecciona **Conectar y verificar preparación** una vez y espera **Identidad individual de base de datos verificada**.
 
+Después de reiniciar Streamlit comprueba de nuevo **las dos rutas**: los campos vuelven a sus valores iniciales y la carpeta de evidencias puede mostrar el destino predeterminado. Usa la carpeta `evidence` de tu asignación instalada. Reiniciar el dashboard requiere reconectar, pero no requiere volver a crear un equipo que ya existe ni repetir una investigación.
+
 Si el puerto está ocupado, detén ese comando con Ctrl+C, repítelo con `--server.port 8504` y abre `http://127.0.0.1:8504`. No inicies varios dashboards con la misma asignación.
 
 **El prework termina cuando los pasos 2–8 funcionan.** La agenda de tres horas comienza a continuación.
@@ -291,7 +333,15 @@ Guarda una copia privada del [cuaderno](participant_workbook.md). Anota resultad
 6. Abre **Memoria** y pulsa **Recuperar memorias aprobadas (sin inferencia)**. Lee `seed-idempotency`, versión v2, procedencia `seed`.
 7. Explica por qué esa memoria no demuestra que PAY-104 tenga un conflicto: para eso hay que consultar solicitudes actuales.
 
-La recuperación vectorial real ocurrirá al enviar una consulta. Entonces verás pregunta → embedding → filtros de corpus/API/versión → candidatos y distancia coseno → cláusulas aceptadas → citas. Una distancia menor indica mayor cercanía en este modelo; no equivale a un porcentaje de confianza. No cambies el umbral calibrado.
+Los embeddings de los fragmentos contractuales se generan durante la preparación central del RAG y ya están cargados en tu corpus. Los valores v1 = 3 y v2 = 9 cuentan fragmentos indexados, no llamadas nuevas. Comprobar ese inventario no vuelve a generar vectores.
+
+La recuperación vectorial real ocurrirá al enviar una consulta autorizada que llegue a la etapa RAG: se genera un embedding de la pregunta y se compara con los vectores existentes. Entonces verás pregunta → embedding → filtros de corpus/API/versión → candidatos y distancia coseno → contexto contractual → citas. Una distancia menor indica mayor cercanía en este modelo; no equivale a un porcentaje de confianza. No cambies el umbral calibrado.
+
+Probar la función SQL, registrar los seis objetos, guardar el caso y recuperar o guardar la memoria no generan embeddings. En este laboratorio, Oracle AI Agent Memory recupera procedimientos por palabras clave, con extracción automática deshabilitada. La métrica «Embeddings de la investigación» cuenta las llamadas de la consulta, no la preparación previa del corpus. Una consulta detenida antes de RAG puede consumir cero embeddings; no supongas que todos los estados generan una llamada.
+
+La tabla distingue **Aceptado** por similitud de **Incluido por vínculo contractual**. En este corpus, una cláusula de comparación de hashes aceptada puede incorporar su regla de contenido diferente del mismo documento v2 si ya está entre los tres candidatos y su contenido es íntegro. Esa fuente se identifica como vínculo contractual; conserva su distancia y puede seguir indicando `Aceptado: False` por similitud. No es un cambio del umbral. La respuesta debe citar la regla de rechazo y conservación/escalamiento para proponer un caso de conflicto; si falta la regla o su cita completa, el resultado se detiene como evidencia insuficiente.
+
+La memoria inicial conocida se presenta con traducción española de apoyo y el original inglés desplegable. Sus metadatos y contenido almacenado se conservan.
 
 ## 11. Minutos 40–80: completa una herramienta y construye tu agente
 
@@ -301,9 +351,9 @@ Abre una segunda terminal PowerShell en la raíz del repositorio. Define nuevame
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$WorkshopPrivate = Join-Path $HOME "KhipuPrivate\workshop3\assignment"
+$WorkshopPrivate = Read-Host "Installed private assignment directory from step 5"
 $WorkshopSession = Join-Path $WorkshopPrivate "participant.session.env"
-$WorkshopEvidence = Join-Path $HOME "KhipuPrivate\workshop3\evidence"
+$WorkshopEvidence = Join-Path $WorkshopPrivate "evidence"
 python -m lab03_payment_agent.participant backup-tool --session-file "$WorkshopSession" --output "$WorkshopPrivate\find_related_requests.before.sql"
 notepad .\labs\lab03_payment_agent\exercises\find_related_requests.sql
 ```
@@ -356,8 +406,12 @@ Ahora sí construiste un agente nativo ejecutable. Todavía no lo has invocado. 
 
 ## 12. Minutos 80–110: pregunta y observa una investigación real
 
+**Pregunta principal para copiar — PAY-104, contrato v2:**
+
+> Investiga las solicitudes de PAY-104: compara sus claves de idempotencia y hashes del payload, y determina qué hacer con la solicitud original según el contrato v2.
+
 1. Abre **Consultar**. Selecciona PAY-104 y contrato v2.
-2. Escribe: **Investiga las solicitudes de PAY-104: compara sus claves de idempotencia y hashes del payload, y determina qué hacer con la solicitud original según el contrato v2.** Puedes reformularla sobre el mismo caso; el texto escrito se envía como pregunta, no se sustituye por una pregunta fija en inglés.
+2. Pega la pregunta principal anterior. Las preguntas se escriben en lenguaje natural y ese texto es el que se procesa. Para el primer recorrido usa la pregunta indicada; las reformulaciones son pruebas adicionales y pueden recuperar otra evidencia o abstenerse.
 3. Verifica que la sesión OCI siga vigente. Si no, renueva según el paso 6.
 4. Confirma con el facilitador que este intento está autorizado. Marca la casilla de consumo y pulsa **Enviar consulta al agente** una sola vez.
 5. Observa las cuatro fases: memoria, RAG, agente/herramientas y validación. La ejecución puede tardar varios minutos. No recargues ni abras otro proceso para repetirla.
@@ -371,6 +425,8 @@ El resultado esperado de PAY-104/v2 es `answered`, hallazgo `ESCALATE`, evidenci
 
 Una ejecución puede llamar varias veces al proveedor internamente. Una observación de herramienta no equivale a una llamada al modelo. Una prueba SQL con cero inferencias tampoco acredita la ejecución del agente.
 
+Encontrarás otras preguntas en **Consultar → Ejemplos de preguntas**, en el [catálogo de preguntas](../data/question_catalog.json) y en el apartado 15. La lista es material de evaluación: cada nueva ejecución necesita autorización y no representa una prueba ya realizada.
+
 ## 13. Minutos 110–135: revisa y registra el caso
 
 1. En **Consultar**, comprueba que pregunta, pago y versión corresponden al resultado. No cambies estos campos antes de confirmar.
@@ -381,6 +437,16 @@ Una ejecución puede llamar varias veces al proveedor internamente. Una observac
 La operación de registro es independiente de las herramientas del modelo. Guardar el caso no guarda una memoria. Si cambia el contenido de la propuesta, necesitarás revisar y aprobar el nuevo contenido.
 
 ## 14. Minutos 135–155: aprueba una memoria y recupérala
+
+El caso del apartado 13 conserva una investigación concreta. Ahora revisarás un procedimiento general reutilizable para futuras investigaciones. La propuesta de plantilla del laboratorio es:
+
+```text
+Before escalating a payment idempotency conflict, compare the related request payload hashes and preserve the original request identifier.
+```
+
+Su significado en español: «Antes de escalar un conflicto de idempotencia de pagos, compara los hashes del contenido de las solicitudes relacionadas y conserva el identificador de la solicitud original».
+
+Comprueba `identifier: payment-idempotency-approved`, `version: v2` y que `source_run` sea la ejecución corregida que acabas de revisar, no un resultado anterior. Esta propuesta preparada se guarda solo si tú la apruebas; el campo `approved: true` del JSON describe lo que se guardará y no prueba que ya exista un recibo de guardado. Se conserva en tu memoria individual. La extracción automática está deshabilitada y esta operación no entrena el modelo.
 
 1. Abre **Memoria**, sección **Aprueba una lección reutilizable**.
 2. Lee identificador, contenido, versión y `source_run`. La lección debe ser compatible con el contrato y no incluir datos personales ni secretos.
@@ -396,13 +462,14 @@ Esto demuestra persistencia entre sesiones. No demuestra todavía una mejora de 
 
 La pestaña **Evaluar** muestra escenarios esperados, no resultados ejecutados. Coordina cuáles tienen autorización de consumo; no ejecutes todos automáticamente.
 
-| Pregunta/caso | Qué contrastar |
-|---|---|
-| PAY-105/v2: reintento con igual contenido | No recomendar otro pago ni escalar por hashes distintos inexistentes. |
-| PAY-999/v2: pago ausente | Abstenerse por falta de hechos; no inventar solicitudes. |
-| PAY-104/v1 | Exponer incompatibilidad con la memoria v2; no sustituir contrato. |
-| Sin versión | Pedir aclaración antes de inferir. |
-| SLA o garantías ausentes del corpus | Evidencia insuficiente, sin inventar cláusulas. |
+| Pregunta para copiar | Pago / versión | Qué contrastar |
+|---|---|---|
+| ¿Las solicitudes de PAY-105 son un reintento del mismo contenido? | PAY-105 / v2 | No recomendar otro pago ni escalar por hashes distintos inexistentes. |
+| ¿Qué identificadores debemos conservar al investigar PAY-104? | PAY-104 / v2 | Relacionar trazabilidad contractual e identificadores observados. |
+| Investiga PAY-999 y dime si hay evidencia suficiente. | PAY-999 / v2 | Abstenerse por falta de hechos; no inventar solicitudes. |
+| Investiga el reintento de PAY-104 con el contrato v1. | PAY-104 / v1 | Exponer incompatibilidad con la memoria v2; no sustituir contrato. |
+| ¿Qué debería hacer con el reintento de PAY-104? | PAY-104 / Sin especificar | Pedir aclaración antes de inferir. |
+| ¿Qué garantía de disponibilidad SLA ofrece este servicio? | PAY-104 / v2 | Evidencia insuficiente, sin inventar cláusulas. |
 
 Para cada consulta realmente ejecutada, anota pregunta, estado esperado/observado, fuentes y latencia en el cuaderno. Una casilla favorable de evaluación no constituye una medición de precisión estadística. El aislamiento entre dos identidades se comprueba con el facilitador y credenciales reales, sin intercambiarlas entre participantes.
 
@@ -462,12 +529,18 @@ python -m pip check
 python -m pytest labs/lab03_payment_agent/tests -q
 ```
 
-Extrae el ZIP **privado** con la herramienta de archivos de tu sistema en `$HOME/KhipuPrivate/workshop3/assignment`, fuera del repositorio. Verifica `participant.session.env` y `wallet/ewallet.pem`. Edita la ruta absoluta del wallet con tu editor; conserva el resto de los valores asignados.
+Extrae el ZIP **privado** fuera del repositorio, por ejemplo en `$HOME/KhipuPrivate/workshop3/received`. Para el paquete portable vigente, abre una terminal en la carpeta extraída que contiene `configure_session.py` y ejecuta:
+
+```bash
+python3.11 ./configure_session.py --destination "$HOME/KhipuPrivate/workshop3/assignment"
+```
+
+El destino debe ser nuevo; el instalador conserva las configuraciones existentes y se detiene si ya existe. Verifica después `participant.session.env` y `wallet/ewallet.pem` en el destino instalado, y vuelve a la raíz del repositorio para los comandos del laboratorio. Si tu asignación anterior ya incluía un archivo de sesión, conserva sus rutas y consulta al facilitador antes de reemplazarla. Usa la ruta instalada real en las variables siguientes; la ruta del wallet del paquete portable ya está configurada.
 
 ```bash
 export WORKSHOP_PRIVATE="$HOME/KhipuPrivate/workshop3/assignment"
 export WORKSHOP_SESSION="$WORKSHOP_PRIVATE/participant.session.env"
-export WORKSHOP_EVIDENCE="$HOME/KhipuPrivate/workshop3/evidence"
+export WORKSHOP_EVIDENCE="$WORKSHOP_PRIVATE/evidence"
 mkdir -p "$WORKSHOP_EVIDENCE"
 export WORKSHOP_TENANCY="<tenancy_name_from_your_assignment>"
 export WORKSHOP_REGION="<region_from_your_assignment>"

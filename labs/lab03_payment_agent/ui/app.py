@@ -11,7 +11,7 @@ from lab03_payment_agent.domain import Request, digest, investigate
 from lab03_payment_agent.live import LiveBackend, Settings, write_receipt, write_report
 from lab03_payment_agent.recovery import ensure_paid_execution_allowed, reviewed_stopped_runs
 from lab03_payment_agent.retained_response import recover as recover_retained_response
-from lab03_payment_agent.ui_panels import render_answer, render_metrics, render_rag, render_tools
+from lab03_payment_agent.ui_panels import render_answer, render_memory, render_metrics, render_rag, render_tools
 from lab03_payment_agent.workbench import contract_library, load_local_report, questions
 
 st.set_page_config(
@@ -452,15 +452,7 @@ with memory_tab:
     result = source_result()
     memories = state.get("current_memories", result.memories if result else [])
     for item in memories:
-        with st.container(border=True):
-            st.markdown("**" + item["identifier"] + "** · " + item["version"])
-            st.write(item["content"])
-            st.caption(
-                "Procedencia: "
-                + item["source_run"]
-                + " · Aprobada: "
-                + ("Sí" if item["approved"] else "No")
-            )
+        render_memory(item)
     if result:
         if result.memory_references:
             st.write("Memorias citadas explícitamente por el agente:", result.memory_references)

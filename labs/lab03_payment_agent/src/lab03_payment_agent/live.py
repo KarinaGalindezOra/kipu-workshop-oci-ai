@@ -11,7 +11,7 @@ from pathlib import Path
 from lab02_contract_rag.models import RetrievedEvidence
 from lab02_contract_rag.private_session import load_participant_session
 
-from .domain import CORPUS, Memory, Request, chunk
+from .domain import CORPUS, Memory, Request
 from .oci_profile import profile_user
 from .response_format import parse_final_response
 
@@ -288,41 +288,21 @@ class LiveBackend:
         self.metrics["rag_candidate_count"] = len(rows)
         self.metrics["rag_distance_threshold"] = self.settings.threshold
         self.metrics["rag_best_distance"] = min((row[4] for row in rows), default=None)
-        result = []
         manifest_path = (
             Path(__file__).resolve().parents[2]
             / "data"
             / getattr(self.settings, "manifest_name", "contracts.json")
         )
         approved = {c["id"]: c for c in json.loads(manifest_path.read_text(encoding="utf-8"))}
-        trace = []
-        for identifier, version, content, content_hash, distance in rows:
-            trace.append(
-                {
-                    "chunk_id": identifier,
-                    "version": version,
-                    "distance": distance,
-                    "accepted": distance <= self.settings.threshold,
-                }
-            )
-            if distance <= self.settings.threshold:
-                canonical = approved.get(identifier)
-                item = chunk(
-                    identifier,
-                    version,
-                    read_lob(content),
-                    corpus_id=getattr(self.settings, "corpus_id", CORPUS),
-                    metadata=canonical,
-                )
-                if (
-                    item.content_hash != content_hash
-                    or not canonical
-                    or canonical["text"] != item.content
-                    or canonical["version"] != version
-                ):
-                    raise ValueError("Stored evidence changed")
-                result.append(RetrievedEvidence(item, distance, "vector", "cosine_distance"))
+        from .contract_coverage import select_context
+
+        result, trace, dependencies = select_context(
+            rows, approved, corpus=getattr(self.settings, "corpus_id", CORPUS),
+            threshold=self.settings.threshold, read_content=read_lob,
+        )
         self.metrics["retrieval_candidates"] = trace
+        self.metrics["rag_semantic_accepted_count"] = sum(item["accepted"] for item in trace)
+        self.metrics["rag_dependency_count"] = dependencies
         self.metrics["rag_accepted_count"] = len(result)
         return result
 

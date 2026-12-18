@@ -12,6 +12,32 @@ from .domain import CORPUS, LEARNED_RULE, RULE, Result, apply_response, chunk, v
 from .response_format import parse_final_response
 
 
+def revalidate_linked_sources(original, manifest, settings):
+    """Replay the approved dependency policy; never waive the vector threshold globally."""
+    from .contract_coverage import select_context
+
+    if not any(c.get("method") == "contract_dependency" for c in original["citations"]):
+        return frozenset()
+    metrics = original["telemetry"]
+    candidates = metrics.get("retrieval_candidates", [])
+    if not 0 < len(candidates) <= 3 or metrics.get("rag_distance_threshold") != settings.threshold:
+        raise ValueError("Linked retrieval trace or calibrated threshold differs")
+    rows = []
+    for item in candidates:
+        canonical = manifest[item["chunk_id"]]
+        if canonical["version"] != item["version"]:
+            raise ValueError("Linked candidate version differs")
+        text = canonical["text"]
+        rows.append((canonical["id"], canonical["version"], text,
+                     hashlib.sha256(text.encode()).hexdigest(), item["distance"]))
+    selected, trace, count = select_context(rows, manifest, corpus=settings.corpus_id,
+        threshold=settings.threshold, read_content=lambda value: value)
+    if (trace != candidates or count != metrics.get("rag_dependency_count")
+            or validate_sources(selected, "v2", settings.corpus_id) != original["citations"]):
+        raise ValueError("Retained linked sources differ from approved selection policy")
+    return frozenset(item.chunk.chunk_id for item in selected if item.method == "contract_dependency")
+
+
 def recover(backend, request, evidence_root: Path, source_run: str):
     """Require the retained live failure, exact successful DB task and original facts."""
     run = str(UUID(source_run))
@@ -71,6 +97,7 @@ def recover(backend, request, evidence_root: Path, source_run: str):
                 ).read_text()
             )
         }
+        verified_links = revalidate_linked_sources(original, manifest, backend.settings)
         items = []
         for citation in original["citations"]:
             canonical = manifest[citation["chunk_id"]]
@@ -97,7 +124,8 @@ def recover(backend, request, evidence_root: Path, source_run: str):
                 getattr(backend.settings, "corpus_id", CORPUS),
                 "payments",
                 request.version,
-            ) or citation["rank_value"] > backend.settings.threshold:
+            ) or (citation["rank_value"] > backend.settings.threshold
+                  and citation["chunk_id"] not in verified_links):
                 raise ValueError("Contract scope, content or retrieval threshold differs")
             items.append(
                 RetrievedEvidence(
