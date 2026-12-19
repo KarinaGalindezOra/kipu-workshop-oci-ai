@@ -1,5 +1,11 @@
 # Participant update: contractual coverage and portable setup
 
+## Complete SQL and independent continuation
+
+The main guide now includes the complete step 11.1 SQL and links to `exercises/find_related_requests.solution.sql`. The original exercise template is unchanged so local participant solutions remain distinct. The new [continuation walkthrough](continue_testing.md) provides Windows/PowerShell and macOS/Linux setup, safe update/backup instructions, personal OCI renewal, direct tool checks, agent registration/reuse, sequential manual questions, evidence/metrics review and separate human case/memory approvals. It also explains home-network ACL failures and the shared-database shutdown boundary.
+
+The participant CLI now reports only sanitized DPY/DPI/ORA/TNS codes alongside the existing numeric code, so `database_code=0` need not hide ORA-12506. Raw driver messages, endpoints and credential values are not printed by that diagnostic. Publishing this release does not run SQL in OCI, read credentials, restart the database or invoke a model.
+
 This update improves the existing Workshop 3 participant code. It does not recreate your cloud identity, database schema, managed memory, credentials, model profile or corpus vectors. Keep your assigned private package and calibrated session. Follow the [participant guide](participant_step_by_step.md) for the full journey.
 
 ## What changes

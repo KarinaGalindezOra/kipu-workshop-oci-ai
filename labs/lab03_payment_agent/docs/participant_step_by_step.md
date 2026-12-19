@@ -4,6 +4,8 @@ Construirás un agente que investiga pagos **sintéticos** usando Oracle AI Agen
 
 La sesión dura **180 minutos**. La instalación y los accesos se completan **antes**. Esta guía contiene el recorrido completo para Windows y una sección de comandos para macOS/Linux al final. No necesitas crear recursos OCI, políticas IAM, usuarios, almacenes de memoria ni perfiles de modelos.
 
+**Para continuar después del taller:** sigue [Continuar las pruebas por tu cuenta](continue_testing.md). Incluye el recorrido por sistema operativo, preguntas, evidencias, renovación de acceso y diagnóstico seguro. La continuación autorizada admite varias consultas manuales coordinadas por turnos; no las ejecuta automáticamente ni sustituye las aprobaciones humanas.
+
 ## Dónde encuentro cada actividad
 
 Usa estos números de apartado también cuando recibas ayuda durante la sesión. Las pausas de diagnóstico y correcciones del facilitador se registran aparte; no reemplazan este recorrido.
@@ -372,6 +374,52 @@ Completa el archivo abierto:
 
 No fijes PAY-104 ni valores de ejemplo dentro de la función. No agregues DML, SQL dinámico, HTTP ni grants.
 
+#### Solución completa del paso 11.1
+
+Si sigues el recorrido guiado, reemplaza **todo el contenido** de `labs/lab03_payment_agent/exercises/find_related_requests.sql` por este bloque. No lo agregues debajo de la plantilla. Guarda UTF-8 y conserva el respaldo anterior:
+
+```sql
+CREATE OR REPLACE FUNCTION FIND_RELATED_REQUESTS(p_payment_id VARCHAR2)
+RETURN CLOB AUTHID CURRENT_USER IS
+  l_payload CLOB;
+BEGIN
+  SELECT JSON_OBJECT(
+    'requests' VALUE COALESCE(
+      JSON_ARRAYAGG(
+        JSON_OBJECT(
+          'request_id' VALUE request_id,
+          'idempotency_key' VALUE idempotency_key,
+          'payload_hash' VALUE payload_hash
+        )
+        ORDER BY request_id
+        RETURNING CLOB
+      ),
+      TO_CLOB('[]')
+    ) FORMAT JSON
+    RETURNING CLOB
+  )
+  INTO l_payload
+  FROM WS3_REQUESTS
+  WHERE payment_id = p_payment_id;
+
+  RETURN WS3_TRACE('find_related_requests',p_payment_id,l_payload);
+END;
+/
+```
+
+También está disponible el [archivo SQL completo](../exercises/find_related_requests.solution.sql). La plantilla original sigue incompleta intencionalmente para quien prefiera resolver el ejercicio. Puedes instalar directamente el archivo `.solution.sql` usando el mismo comando de abajo y cambiando únicamente `--sql-file`; no instales ambos archivos ni ejecutes la plantilla sin completar.
+
+| Elemento | Para qué sirve |
+|---|---|
+| `p_payment_id` y `WHERE` | Consultar solo las solicitudes del pago recibido, sin fijar PAY-104 en la función |
+| `AUTHID CURRENT_USER` | Usar los permisos del usuario que invoca la función |
+| `JSON_OBJECT` / `JSON_ARRAYAGG` | Devolver identificador, clave y hash de cada solicitud dentro de un arreglo ordenado |
+| `COALESCE` / `FORMAT JSON` | Devolver `requests: []` cuando no hay filas y conservar un arreglo JSON, no una cadena escapada |
+| `RETURNING CLOB` | Construir el resultado con el tipo de retorno esperado |
+| `WS3_TRACE` | Registrar y devolver la observación verificable de esta ejecución |
+
+La función lee hechos de negocio; la traza técnica sí deja registros. No llama al LLM, ejecuta pagos ni guarda casos o memorias aprobados. La función PL/SQL se instala aquí; la herramienta que permite al agente invocarla se registra en 11.2.
+
 Instala y prueba, una línea a la vez:
 
 ```powershell
@@ -504,6 +552,8 @@ No borres tablas, usuarios, memorias ni recursos compartidos. Una limpieza requi
 | Error de compilación | Corrige las líneas/posiciones informadas y reinstala. Puedes restaurar tu respaldo privado. No necesitas una llamada al modelo para reparar SQL. |
 | Ya existe el archivo de prueba | Consérvalo y elige un nombre nuevo. |
 | El dashboard no conecta | Ejecuta readiness en terminal y comunica la clase/código seguros del error. No compartas configuraciones ni mensajes crudos del driver. |
+| `OperationalError database_code=0` | El cero no identifica la causa. La CLI actualizada muestra además `driver_codes`. Comparte solo esos códigos; no el error crudo. Consulta el diagnóstico de la [guía de continuación](continue_testing.md#si-no-puedes-conectar). |
+| `ORA-12506`, posiblemente junto a `DPY-6005` | La ACL de red del listener rechazó al cliente. Solicita al facilitador verificar la salida pública de tu red y preparar un cambio mínimo; no cambies contraseña, wallet, permisos ni ACL por tu cuenta. |
 | La investigación devuelve error o timeout | Conserva evidencia, no apruebes un caso y solicita revisar la ejecución antes de otro intento pagado. |
 | Cita inválida o evidencia insuficiente | Revisa la versión, las fuentes y **Métricas**. `rag_candidate_count`, `rag_best_distance`, `rag_distance_threshold` y `rag_accepted_count` permiten distinguir falta de candidatos de rechazo por distancia. Solicita revisar la calibración; no aumentes el umbral ni repitas una investigación pagada por tu cuenta. |
 | Escritura de caso/memoria incierta | Conserva la propuesta exacta y solicita auditar su clave antes de reintentar. |

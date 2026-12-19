@@ -241,18 +241,31 @@ def main():
                     print("ASSIGNED_AGENT_ROLE_UPDATED_AND_VERIFIED; NO_INFERENCE_CALLS")
 
 
+def safe_diagnostic(error):
+    """Return only error class and numeric/prefixed codes, never raw driver text."""
+    detail = error.args[0] if error.args else None
+    code = getattr(detail, "code", None)
+    return {
+        "error_type": type(error).__name__,
+        "database_code": code if isinstance(code, int) else None,
+        "driver_codes": sorted(set(re.findall(r"\b(?:DPY|DPI|ORA|TNS)-\d{3,5}\b", str(error)))),
+    }
+
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
         if isinstance(exc, ParticipantInputError):
             print(str(exc))
-        code = getattr(exc.args[0], "code", None) if exc.args else None
+        diagnostic = safe_diagnostic(exc)
         print(
             "OPERATION_FAILED",
-            type(exc).__name__,
+            diagnostic["error_type"],
             "database_code=",
-            code if isinstance(code, int) else None,
+            diagnostic["database_code"],
+            "driver_codes=",
+            ",".join(diagnostic["driver_codes"]) or "unavailable",
         )
         raise SystemExit(
             "Check the participant troubleshooting guide. Do not share credentials or raw driver errors."

@@ -1,6 +1,7 @@
 """Participant operations must remain scoped, recoverable and free of model calls."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +9,7 @@ from lab03_payment_agent.participant import (
     direct_tool_test,
     main,
     private_output,
+    safe_diagnostic,
     validate_exercise_sql,
     validate_role,
 )
@@ -24,6 +26,29 @@ END;
 
 def test_completed_single_exercise_is_accepted():
     assert validate_exercise_sql(VALID_SQL).endswith("END;")
+
+
+def test_published_guided_solution_is_accepted_by_installer():
+    solution = Path(__file__).resolve().parents[1] / "exercises/find_related_requests.solution.sql"
+    assert validate_exercise_sql(solution.read_text(encoding="utf-8")).endswith("END;")
+
+
+def test_safe_diagnostic_recovers_prefixed_codes_without_leaking_driver_context():
+    class OperationalError(Exception):
+        pass
+
+    detail = SimpleNamespace(code=0)
+    detail.message = "password=private host=private DPY-6005 ORA-12506 DPY-6000 DPY-6005"
+    error = OperationalError(detail)
+    diagnostic = safe_diagnostic(error)
+    assert diagnostic == {"error_type": "OperationalError", "database_code": 0,
+                          "driver_codes": ["DPY-6000", "DPY-6005", "ORA-12506"]}
+    assert "password" not in json.dumps(diagnostic)
+    assert "host" not in json.dumps(diagnostic)
+
+
+def test_safe_diagnostic_handles_errors_without_driver_codes_or_arguments():
+    assert safe_diagnostic(ValueError()) == {"error_type": "ValueError", "database_code": None, "driver_codes": []}
 
 
 @pytest.mark.parametrize(

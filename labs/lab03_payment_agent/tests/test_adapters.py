@@ -130,7 +130,8 @@ def test_dashboard_gates_writes_and_invalidates_changed_input(tmp_path):
     result.execution_mode = "offline_test"
     from lab03_payment_agent.domain import digest
 
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "ui" / "app.py"))
+    # Cold Streamlit/chart imports on Windows can exceed its three-second default.
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "ui" / "app.py"), default_timeout=15)
     app.session_state["backend"] = backend
     app.session_state["result"] = result
     app.session_state["query_text"] = (
